@@ -198,9 +198,6 @@ jobs:
               w, h = 1080 / z, 1920 / z
               img = img.crop((int((1080 - w) / 2), int((1920 - h) * 0.55), int((1080 + w) / 2), int((1920 - h) * 0.55 + h))).resize((1080, 1920))
               d = ImageDraw.Draw(img)
-              for n, line in enumerate(lines):
-                  d.text((540, 1520 - len(lines) * 55 + n * 110), line, font=font, fill="white", anchor="ma",
-                         stroke_width=9, stroke_fill="black")
               return img
 
           total = sum(len("".join(s)) for s in SCENES)
