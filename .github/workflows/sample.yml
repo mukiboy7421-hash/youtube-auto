@@ -1,0 +1,90 @@
+name: sample-clip
+
+on:
+  workflow_dispatch:
+
+jobs:
+  make:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Install tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-thai-tlwg libfribidi0
+          pip install pillow
+
+      - name: Make clip
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          cat > make.py <<'PY'
+          import base64, json, os, subprocess, sys, urllib.request, urllib.error, wave
+          from PIL import Image, ImageDraw, ImageFont
+
+          SCENES = [
+              ["ถ้ามีคนยื่นขวานทองให้", "ทั้งที่ไม่ใช่ของคุณ", "จะรับไหม?"],
+              ["ชายตัดไม้คนหนึ่ง", "ทำขวานเหล็กตกน้ำ", "เขานั่งเสียใจ"],
+              ["เทวดางมขวานทองขึ้นมา", "เขาส่ายหน้า", "\"ไม่ใช่ของผม\""],
+              ["ต่อมาเป็นขวานเงิน", "เขาก็ยังปฏิเสธ"],
+              ["พอเห็นขวานเหล็ก", "เขายิ้ม", "\"อันนี้แหละครับ\""],
+              ["เทวดาจึงมอบให้", "ทั้งสามเล่ม"],
+              ["ความซื่อสัตย์", "ทำให้คนไว้ใจเรา"],
+          ]
+          text = " ".join(" ".join(s) for s in SCENES)
+
+          body = {
+              "contents": [{"role": "user", "parts": [{"text": text}]}],
+              "generationConfig": {
+                  "responseModalities": ["AUDIO"],
+                  "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": "Kore"}}},
+              },
+          }
+          req = urllib.request.Request(
+              "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-tts:generateContent",
+              data=json.dumps(body).encode(),
+              headers={"Content-Type": "application/json", "x-goog-api-key": os.environ["GEMINI_API_KEY"]},
+          )
+          try:
+              with urllib.request.urlopen(req, timeout=180) as r:
+                  res = json.load(r)
+          except urllib.error.HTTPError as e:
+              sys.exit(f"Gemini error {e.code}: {e.read().decode()}")
+
+          audio = base64.b64decode(res["candidates"][0]["content"]["parts"][0]["inlineData"]["data"])
+          if audio[:4] == b"RIFF":
+              open("voice.wav", "wb").write(audio)
+          else:
+              with wave.open("voice.wav", "wb") as w:
+                  w.setnchannels(1); w.setsampwidth(2); w.setframerate(24000)
+                  w.writeframes(audio)
+
+          seconds = float(subprocess.check_output(
+              ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", "voice.wav"]))
+
+          font = ImageFont.truetype("/usr/share/fonts/truetype/tlwg/Garuda-Bold.ttf", 76)
+          total = sum(len("".join(s)) for s in SCENES)
+          playlist = []
+          for i, lines in enumerate(SCENES):
+              img = Image.new("RGB", (1080, 1920), (40, 12, 16))
+              d = ImageDraw.Draw(img)
+              y = 960 - len(lines) * 70
+              for line in lines:
+                  d.text((540, y), line, font=font, fill=(255, 232, 180), anchor="ma")
+                  y += 140
+              img.save(f"s{i}.png")
+              playlist += [f"file 's{i}.png'", f"duration {seconds * len(''.join(lines)) / total:.2f}"]
+          playlist.append(f"file 's{len(SCENES) - 1}.png'")
+          open("list.txt", "w").write("\n".join(playlist))
+
+          subprocess.run(
+              ["ffmpeg", "-y", "-f", "concat", "-i", "list.txt", "-i", "voice.wav",
+               "-r", "30", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac",
+               "-shortest", "clip.mp4"], check=True)
+          PY
+          python make.py
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: clip
+          path: clip.mp4
