@@ -23,13 +23,16 @@ jobs:
           from PIL import Image, ImageDraw, ImageFont
 
           SCENES = [
-              ["ตาครับ ถ้ามีคนให้ขวานทอง", "ทั้งที่ไม่ใช่ของเรา", "ควรรับไหม?"],
-              ["พี่ต้นคนตัดไม้", "ทำขวานเหล็กตกน้ำ", "เขานั่งเสียใจ"],
-              ["เทวดางมขวานทองขึ้นมา", "เขาส่ายหน้า", "\"ไม่ใช่ของผม\""],
-              ["ต่อมาเป็นขวานเงิน", "เขาก็ยังปฏิเสธ"],
-              ["พอเห็นขวานเหล็ก", "เขายิ้ม", "\"อันนี้แหละครับ\""],
-              ["เทวดาจึงมอบให้", "ทั้งสามเล่ม"],
-              ["ความซื่อสัตย์", "ทำให้คนไว้ใจเรา"],
+              ['ตาตะเกียงแจกเมล็ดคนละเม็ด', 'อีกเจ็ดวัน', 'เอากระถางมาให้ตาดู'],
+              ['ลุงโป๊ะคุยโวว่า', '"ของข้าต้องสวยที่สุด!"'],
+              ['ใบตองรดน้ำทุกเช้า', 'แต่ดินยังเงียบ'],
+              ['"หนูทำอะไรผิดหรือเปล่า"'],
+              ['ถึงวันที่เจ็ด', 'กระถางลุงโป๊ะ', 'ดอกไม้บานเต็ม!'],
+              ['ใบตองก้มหน้า', '"หนูปลูกไม่ขึ้นค่ะตา"'],
+              ['ตาตะเกียงยิ้ม', '"เมล็ดนี้ต้องใช้', 'สามสิบวันถึงจะงอก"'],
+              ['ทุกคนหันไปมองลุงโป๊ะ'],
+              ['"เอ่อ... ของข้า', 'คงขยันเป็นพิเศษ"'],
+              ['ความจริงอาจดูว่างเปล่า', 'แต่ไม่ต้องคอยหลบตาใคร'],
           ]
           text = " ".join(" ".join(s) for s in SCENES)
 
@@ -138,6 +141,7 @@ jobs:
               if (name, mood) not in cache:
                   if name == "ta": s = sprite(grandpa, mood)
                   elif name == "bai": s = sprite(kid, mood)
+                  elif name == "po": s = sprite(person, (60, 120, 190), K, mood, "cap")
                   else: s = sprite(person, (120, 150, 70), K, mood, "cap")
                   cache[name, mood] = s
               return cache[name, mood]
@@ -147,16 +151,30 @@ jobs:
               d.polygon([(x, y - 90), (x + 85, y - 115), (x + 100, y - 45), (x + 85, y + 5), (x, y - 25)], fill=c, outline=(35, 25, 25), width=8)
 
           # per scene: characters (name, mood, x), axes, angel
-          ACT = [([("ta", "smile", 290), ("bai", "wow", 790)], [GOLD], False),
-                 ([("ton", "sad", 360)], [], False),
-                 ([("ton", "sad", 290)], [GOLD], True),
-                 ([("ton", "smile", 290)], [SILVER], True),
-                 ([("ton", "happy", 290)], [IRON], True),
-                 ([("ton", "happy", 290)], [GOLD, SILVER, IRON], True),
-                 ([("ta", "happy", 290), ("bai", "happy", 790)], [], False)]
+          ACT = [([("ta", "smile", 290), ("bai", "happy", 790)], []),
+                 ([("po", "happy", 540)], [(850, "empty")]),
+                 ([("bai", "smile", 360)], [(720, "empty")]),
+                 ([("bai", "sad", 360)], [(720, "empty")]),
+                 ([("po", "happy", 320)], [(760, "bloom")]),
+                 ([("bai", "sad", 290), ("ta", "smile", 790)], [(540, "empty")]),
+                 ([("ta", "happy", 290), ("bai", "wow", 790)], [(540, "empty")]),
+                 ([("ta", "smile", 290), ("bai", "wow", 790)], [(540, "bloom")]),
+                 ([("po", "sad", 320)], [(760, "bloom")]),
+                 ([("ta", "smile", 290), ("bai", "happy", 790)], [(540, "empty")])]
+
+          def pot(d, x, kind):
+              k = (35, 25, 25)
+              if kind == "bloom":
+                  for dx, dy, c in ((-80, -150, (230, 80, 110)), (0, -220, (255, 200, 50)), (85, -140, (160, 90, 200))):
+                      d.line([x, 1330, x + dx, 1330 + dy], fill=(60, 130, 60), width=14)
+                      for ox, oy in ((-28, 0), (28, 0), (0, -28), (0, 28)):
+                          d.ellipse([x+dx+ox-30, 1330+dy+oy-30, x+dx+ox+30, 1330+dy+oy+30], fill=c, outline=k, width=6)
+                      d.ellipse([x+dx-20, 1310+dy, x+dx+20, 1350+dy], fill=(255, 240, 150))
+              d.polygon([(x-110, 1320), (x+110, 1320), (x+75, 1470), (x-75, 1470)], fill=(190, 100, 60), outline=k, width=9)
+              d.rectangle([x-125, 1295, x+125, 1340], fill=(210, 120, 75), outline=k, width=9)
 
           def frame(i, lines, t, p):
-              chars, axes, angel = ACT[i]
+              chars, pots = ACT[i]
               img = Image.new("RGB", (1080, 1920), (170, 215, 230))
               d = ImageDraw.Draw(img)
               for k in range(3):
@@ -167,25 +185,14 @@ jobs:
               for x in (60, 1000):
                   d.rectangle([x - 22, 850, x + 22, 1200], fill=(120, 80, 50), outline=(35, 25, 25), width=8)
                   d.ellipse([x - 140, 640, x + 140, 920], fill=(70, 135, 65), outline=(35, 25, 25), width=10)
-              d.ellipse([400, 1330, 1180, 1560], fill=(80, 150, 215), outline=(35, 25, 25), width=10)
-              if angel:
-                  y = 850 + math.sin(t * 3) * 20
-                  for ox in (-95, 95):
-                      d.ellipse([820 + ox - 90, y + 20, 820 + ox + 90, y + 150], fill=(250, 248, 240), outline=(35, 25, 25), width=8)
-                  d.polygon([(820, y + 40), (690, y + 420), (950, y + 420)], fill=(255, 250, 225), outline=(35, 25, 25), width=8)
-                  d.ellipse([730, y - 110, 910, y + 70], fill=(240, 190, 145), outline=(35, 25, 25), width=10)
-                  for ex in (780, 860):
-                      d.arc([ex - 20, y - 40, ex + 20, y - 5], 200, 340, fill=(35, 25, 25), width=9)
-                  d.arc([785, y - 15, 855, y + 35], 20, 160, fill=(35, 25, 25), width=9)
-                  d.ellipse([750, y - 175, 890, y - 135], outline=(240, 190, 40), width=14)
               for n, (name, mood, x) in enumerate(chars):
                   talk = "wow" if n == 0 and mood != "sad" and int(t * 5) % 2 else mood
                   jump = abs(math.sin(t * 6)) * 30 if mood == "happy" else math.sin(t * 3 + n) * 8
                   s = who(name, talk)
                   img.paste(s, (int(x - 380), int(1000 - 320 - jump)), s)
               d = ImageDraw.Draw(img)
-              for k, c in enumerate(axes):
-                  axe(d, 500 + (k - (len(axes) - 1) / 2) * 140, 720 + math.sin(t * 4 + k) * 25, c)
+              for x, kind in pots:
+                  pot(d, x, kind)
               # slow camera zoom, alternating in and out
               z = 1 + 0.14 * (p if i % 2 == 0 else 1 - p)
               w, h = 1080 / z, 1920 / z
