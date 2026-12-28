@@ -23,16 +23,15 @@ jobs:
           from PIL import Image, ImageDraw, ImageFont
 
           SCENES = [
-              ['ตาตะเกียงแจกเมล็ดคนละเม็ด', 'อีกเจ็ดวัน', 'เอากระถางมาให้ตาดู'],
-              ['ลุงโป๊ะคุยโวว่า', '"ของข้าต้องสวยที่สุด!"'],
-              ['ใบตองรดน้ำทุกเช้า', 'แต่ดินยังเงียบ'],
-              ['"หนูทำอะไรผิดหรือเปล่า"'],
-              ['ถึงวันที่เจ็ด', 'กระถางลุงโป๊ะ', 'ดอกไม้บานเต็ม!'],
-              ['ใบตองก้มหน้า', '"หนูปลูกไม่ขึ้นค่ะตา"'],
-              ['ตาตะเกียงยิ้ม', '"เมล็ดนี้ต้องใช้', 'สามสิบวันถึงจะงอก"'],
-              ['ทุกคนหันไปมองลุงโป๊ะ'],
-              ['"เอ่อ... ของข้า', 'คงขยันเป็นพิเศษ"'],
-              ['ความจริงอาจดูว่างเปล่า', 'แต่ไม่ต้องคอยหลบตาใคร'],
+              ['คืนไฟดับ น้องเมฆเห็นเงายักษ์บนกำแพง'],
+              ['น้องเมฆร้องว่า ช่วยด้วย ยักษ์บุกหมู่บ้าน!'],
+              ['ลุงโป๊ะรีบบอก ข้าเห็นแล้ว ตัวสูงเท่าต้นตาล!'],
+              ['ครูดาวบอกว่า อย่าเพิ่งตกใจ ลองหาก่อนว่าเงามาจากไหน'],
+              ['หลังตะเกียง ข้าวปั้นกำลังนั่งเลียอุ้งเท้า'],
+              ['ใบตองหัวเราะ ยักษ์คือข้าวปั้นนี่เอง!'],
+              ['ครูดาวอธิบาย เงาเกิดจากของที่บังแสง ยิ่งอยู่ใกล้ตะเกียง เงาก็ยิ่งใหญ่'],
+              ['พอข้าวปั้นถอยห่างจากตะเกียง เงายักษ์ก็ค่อย ๆ เล็กลง'],
+              ['ตาตะเกียงสอนว่า ความกลัวก็เหมือนเงา ดูใหญ่เมื่อเรายังไม่รู้ความจริง'],
           ]
           text = " ".join(" ".join(s) for s in SCENES)
 
@@ -141,6 +140,11 @@ jobs:
               if (name, mood) not in cache:
                   if name == "ta": s = sprite(grandpa, mood)
                   elif name == "bai": s = sprite(kid, mood)
+                  elif name == "mek":
+                      m = sprite(person, (60, 170, 170), K, mood, "none").resize((640, 720))
+                      s = Image.new("RGBA", (800, 900))
+                      s.paste(m, (76, 155))
+                  elif name == "dao": s = sprite(person, (230, 110, 130), (60, 35, 30), mood, "pony")
                   elif name == "po": s = sprite(person, (60, 120, 190), K, mood, "cap")
                   else: s = sprite(person, (120, 150, 70), K, mood, "cap")
                   cache[name, mood] = s
@@ -151,54 +155,51 @@ jobs:
               d.polygon([(x, y - 90), (x + 85, y - 115), (x + 100, y - 45), (x + 85, y + 5), (x, y - 25)], fill=c, outline=(35, 25, 25), width=8)
 
           # per scene: characters (name, mood, x), axes, angel
-          ACT = [([("ta", "smile", 290), ("bai", "happy", 790)], []),
-                 ([("po", "happy", 540)], [(850, "empty")]),
-                 ([("bai", "smile", 360)], [(720, "empty")]),
-                 ([("bai", "sad", 360)], [(720, "empty")]),
-                 ([("po", "happy", 320)], [(760, "bloom")]),
-                 ([("bai", "sad", 290), ("ta", "smile", 790)], [(540, "empty")]),
-                 ([("ta", "happy", 290), ("bai", "wow", 790)], [(540, "empty")]),
-                 ([("ta", "smile", 290), ("bai", "wow", 790)], [(540, "bloom")]),
-                 ([("po", "sad", 320)], [(760, "bloom")]),
-                 ([("ta", "smile", 290), ("bai", "happy", 790)], [(540, "empty")])]
+          # per scene: characters (name, mood, x), shadow size (start, end), cat visible
+          ACT = [([("mek", "wow", 260)], (1.0, 1.15), False),
+                 ([("mek", "wow", 260)], (1.15, 1.25), False),
+                 ([("po", "wow", 260), ("mek", "sad", 620)], (1.25, 1.3), False),
+                 ([("dao", "smile", 300)], (1.2, 1.2), False),
+                 ([], (1.2, 1.2), True),
+                 ([("bai", "happy", 300)], (1.2, 1.2), True),
+                 ([("dao", "smile", 300)], (1.2, 1.2), True),
+                 ([("dao", "happy", 300)], (1.2, 0.3), True),
+                 ([("ta", "smile", 300), ("bai", "happy", 660)], (0.3, 0.3), True)]
 
-          def pot(d, x, kind):
-              k = (35, 25, 25)
-              if kind == "bloom":
-                  for dx, dy, c in ((-80, -150, (230, 80, 110)), (0, -220, (255, 200, 50)), (85, -140, (160, 90, 200))):
-                      d.line([x, 1330, x + dx, 1330 + dy], fill=(60, 130, 60), width=14)
-                      for ox, oy in ((-28, 0), (28, 0), (0, -28), (0, 28)):
-                          d.ellipse([x+dx+ox-30, 1330+dy+oy-30, x+dx+ox+30, 1330+dy+oy+30], fill=c, outline=k, width=6)
-                      d.ellipse([x+dx-20, 1310+dy, x+dx+20, 1350+dy], fill=(255, 240, 150))
-              d.polygon([(x-110, 1320), (x+110, 1320), (x+75, 1470), (x-75, 1470)], fill=(190, 100, 60), outline=k, width=9)
-              d.rectangle([x-125, 1295, x+125, 1340], fill=(210, 120, 75), outline=k, width=9)
+          def cat_shape(d, x, y, k, body, face):
+              for s in (-1, 1):
+                  d.polygon([(x+s*30*k, y-150*k), (x+s*110*k, y-215*k), (x+s*110*k, y-80*k)], fill=body)
+              d.ellipse([x-120*k, y-180*k, x+120*k, y+20*k], fill=body)
+              d.ellipse([x-110*k, y-30*k, x+110*k, y+170*k], fill=body)
+              if face:
+                  for s in (-1, 1):
+                      d.arc([x+s*50*k-22*k, y-105*k, x+s*50*k+22*k, y-65*k], 200, 340, fill=(35, 25, 25), width=8)
+                  d.chord([x-30*k, y-65*k, x+30*k, y-15*k], 0, 180, fill=(200, 60, 50))
 
           def frame(i, lines, t, p):
-              chars, pots = ACT[i]
-              img = Image.new("RGB", (1080, 1920), (170, 215, 230))
+              chars, size, cat = ACT[i]
+              img = Image.new("RGB", (1080, 1920), (60, 65, 110))
               d = ImageDraw.Draw(img)
-              for k in range(3):
-                  cx = (k * 420 + t * 30) % 1400 - 160
-                  for ox, r in ((0, 45), (60, 70), (130, 45)):
-                      d.ellipse([cx + ox - r, 260 - r + k * 70, cx + ox + r, 260 + r + k * 70], fill=(250, 248, 240))
-              d.rectangle([0, 1180, 1080, 1920], fill=(125, 170, 90))
-              for x in (60, 1000):
-                  d.rectangle([x - 22, 850, x + 22, 1200], fill=(120, 80, 50), outline=(35, 25, 25), width=8)
-                  d.ellipse([x - 140, 640, x + 140, 920], fill=(70, 135, 65), outline=(35, 25, 25), width=10)
+              k = size[0] + (size[1] - size[0]) * min(1, p * 1.3)
+              cat_shape(d, 680, 900, k * 2.3 + math.sin(t * 3) * 0.03, (28, 25, 55), False)
+              d.rectangle([0, 1180, 1080, 1920], fill=(95, 65, 55))
               for n, (name, mood, x) in enumerate(chars):
                   talk = "wow" if n == 0 and mood != "sad" and int(t * 5) % 2 else mood
                   jump = abs(math.sin(t * 6)) * 30 if mood == "happy" else math.sin(t * 3 + n) * 8
-                  s = who(name, talk)
-                  img.paste(s, (int(x - 380), int(1000 - 320 - jump)), s)
+                  sp = who(name, talk)
+                  img.paste(sp, (int(x - 380), int(1100 - 320 - jump)), sp)
               d = ImageDraw.Draw(img)
-              for x, kind in pots:
-                  pot(d, x, kind)
+              r = 110 + math.sin(t * 9) * 8
+              d.ellipse([900-r, 1420-r, 900+r, 1420+r], fill=(255, 220, 120))
+              d.rounded_rectangle([855, 1350, 945, 1500], 22, fill=(255, 190, 50), outline=(35, 25, 25), width=10)
+              d.ellipse([882, 1390, 918, 1460], fill=(255, 130, 30))
+              if cat:
+                  x = 790 - (330 * min(1, p * 1.3) if i == 7 else 330 if i > 7 else 0)
+                  cat_shape(d, x, 1500, 0.9, (240, 150, 60), True)
               # slow camera zoom, alternating in and out
-              z = 1 + 0.14 * (p if i % 2 == 0 else 1 - p)
+              z = 1 + 0.1 * (p if i % 2 == 0 else 1 - p)
               w, h = 1080 / z, 1920 / z
-              img = img.crop((int((1080 - w) / 2), int((1920 - h) * 0.55), int((1080 + w) / 2), int((1920 - h) * 0.55 + h))).resize((1080, 1920))
-              d = ImageDraw.Draw(img)
-              return img
+              return img.crop((int((1080 - w) / 2), int((1920 - h) * 0.55), int((1080 + w) / 2), int((1920 - h) * 0.55 + h))).resize((1080, 1920))
 
           total = sum(len("".join(s)) for s in SCENES)
           ff = subprocess.Popen(
