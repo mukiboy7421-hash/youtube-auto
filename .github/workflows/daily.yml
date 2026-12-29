@@ -8,7 +8,7 @@ on:
 jobs:
   make:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 40
     steps:
       - name: Install tools
         run: |
@@ -23,6 +23,23 @@ jobs:
           cat > make.py <<'PY'
           import base64, json, os, subprocess, sys, urllib.request, urllib.error, wave
           from PIL import Image, ImageDraw, ImageFont
+
+          import time
+
+          _open = urllib.request.urlopen
+          def urlopen_retry(req, timeout=180):
+              url = req.full_url
+              for n in range(6):
+                  try:
+                      return _open(req, timeout=timeout)
+                  except urllib.error.HTTPError as e:
+                      if e.code not in (429, 500, 502, 503, 504) or n == 5:
+                          raise
+                      print(f"Gemini busy ({e.code}), retry {n + 1}", flush=True)
+                  time.sleep(30 * (n + 1))
+                  if n == 2:
+                      req.full_url = url.replace("/gemini-flash-latest:", "/gemini-flash-lite-latest:")
+          urllib.request.urlopen = urlopen_retry
 
           import datetime
           topics = ["ความซื่อสัตย์", "การอดออม", "น้ำใจ", "คิดก่อนแชร์", "ความพยายาม", "วิทยาศาสตร์ใกล้ตัว", "การรักษาสัญญา",
