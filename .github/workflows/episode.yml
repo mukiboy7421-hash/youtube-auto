@@ -1,0 +1,240 @@
+name: episode-clip
+
+on:
+  workflow_dispatch:
+
+jobs:
+  make:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Install tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-thai-tlwg libfribidi0
+          pip install pillow
+
+      - name: Make clip
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          cat > make.py <<'PY'
+          import base64, json, os, subprocess, sys, urllib.request, urllib.error, wave
+          from PIL import Image, ImageDraw, ImageFont
+
+          import time
+
+          _open = urllib.request.urlopen
+          def urlopen_retry(req, timeout=180):
+              url = req.full_url
+              for n in range(6):
+                  try:
+                      return _open(req, timeout=timeout)
+                  except urllib.error.HTTPError as e:
+                      if e.code not in (429, 500, 502, 503, 504) or n == 5:
+                          raise
+                      print(f"Gemini busy ({e.code}), retry {n + 1}", flush=True)
+                  time.sleep(30 * (n + 1))
+                  if n == 2:
+                      req.full_url = url.replace("/gemini-flash-latest:", "/gemini-flash-lite-latest:")
+          urllib.request.urlopen = urlopen_retry
+
+          import datetime
+          topics = ["ความซื่อสัตย์", "การอดออม", "น้ำใจ", "คิดก่อนแชร์", "ความพยายาม", "วิทยาศาสตร์ใกล้ตัว", "การรักษาสัญญา",
+                    "การจัดการความโกรธ", "ธรรมชาติและสัตว์", "การขอโทษ", "สุขอนามัย", "ความรับผิดชอบ", "การทำงานเป็นทีม"]
+          day = datetime.date.today().toordinal()
+          prompt = ("แต่งนิทานสั้นภาษาไทยเรื่องใหม่ หัวข้อ " + topics[day % len(topics)] + " ยาวราว 1 นาที เนื้อหาความรู้ต้องถูกต้อง "
+              "ตัวละคร: ta=ตาตะเกียง, bai=ใบตอง(หลาน), yai=ยายมะลิ, po=ลุงโป๊ะ(ขี้โม้), dao=ครูดาว, cat=แมวข้าวปั้น, ton=พี่ต้น, mek=น้องเมฆ. "
+              "ตอบเป็น JSON: {\"title\": ชื่อคลิป, \"scenes\": [{\"line\": ประโยคที่ผู้เล่าพูด, \"who\": [รหัสตัวละคร 1-2 ตัว], "
+              "\"mood\": smile|happy|sad|wow, \"night\": true|false}]} มี 8-10 ฉาก ฉากสุดท้ายเป็นคติสอนใจ")
+
+          def call(model, body):
+              req = urllib.request.Request(
+                  f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+                  data=json.dumps(body).encode(),
+                  headers={"Content-Type": "application/json", "x-goog-api-key": os.environ["GEMINI_API_KEY"]})
+              try:
+                  with urllib.request.urlopen(req, timeout=180) as r:
+                      return json.load(r)["candidates"][0]["content"]["parts"][0]
+              except urllib.error.HTTPError as e:
+                  sys.exit(f"Gemini error {e.code}: {e.read().decode()}")
+
+          story = {'title': 'ตอน ข่าวลือแมวหาย', 'scenes': [{'line': 'เช้านี้ ใบตองหาเจ้าข้าวปั้นไม่เจอ', 'who': ['bai'], 'mood': 'sad', 'night': False}, {'line': 'น้องเมฆบอกว่า เมื่อคืนเห็นเงาแมวเดินออกไปนอกหมู่บ้าน', 'who': ['mek', 'bai'], 'mood': 'wow', 'night': False}, {'line': 'ลุงโป๊ะรีบเล่าต่อว่า ข้าวปั้นหนีเข้าป่าไปแล้ว!', 'who': ['po'], 'mood': 'wow', 'night': False}, {'line': 'ไม่นาน ทั้งหมู่บ้านก็เชื่อว่าแมวหายจริง', 'who': ['yai', 'ton'], 'mood': 'sad', 'night': False}, {'line': 'ครูดาวถามว่า มีใครเห็นกับตาชัด ๆ บ้างไหม', 'who': ['dao', 'po'], 'mood': 'smile', 'night': False}, {'line': 'ตาตะเกียงชวนทุกคน กลับไปหาที่บ้านให้ทั่วก่อน', 'who': ['ta', 'bai'], 'mood': 'smile', 'night': False}, {'line': 'แล้วก็พบข้าวปั้น นอนขดอยู่ในตะกร้าผ้าของยายมะลิ', 'who': ['cat', 'yai'], 'mood': 'happy', 'night': False}, {'line': 'ลุงโป๊ะยิ้มแห้ง ขอโทษที่พูดเกินกว่าที่รู้', 'who': ['po'], 'mood': 'sad', 'night': False}, {'line': 'ข้อคิดวันนี้ ก่อนจะบอกต่อ ต้องเช็กให้แน่ใจก่อน', 'who': ['ta', 'bai'], 'mood': 'happy', 'night': False}]}
+          ACT = story["scenes"]
+          SCENES = [[x["line"]] for x in ACT]
+          open("title.txt", "w").write(story["title"] + " #Shorts")
+          text = " ".join(" ".join(s) for s in SCENES)
+
+          body = {
+              "contents": [{"role": "user", "parts": [{"text": text}]}],
+              "generationConfig": {
+                  "responseModalities": ["AUDIO"],
+                  "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": "Kore"}}},
+              },
+          }
+          req = urllib.request.Request(
+              "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-tts:generateContent",
+              data=json.dumps(body).encode(),
+              headers={"Content-Type": "application/json", "x-goog-api-key": os.environ["GEMINI_API_KEY"]},
+          )
+          try:
+              with urllib.request.urlopen(req, timeout=180) as r:
+                  res = json.load(r)
+          except urllib.error.HTTPError as e:
+              sys.exit(f"Gemini error {e.code}: {e.read().decode()}")
+
+          audio = base64.b64decode(res["candidates"][0]["content"]["parts"][0]["inlineData"]["data"])
+          if audio[:4] == b"RIFF":
+              open("voice.wav", "wb").write(audio)
+          else:
+              with wave.open("voice.wav", "wb") as w:
+                  w.setnchannels(1); w.setsampwidth(2); w.setframerate(24000)
+                  w.writeframes(audio)
+
+          seconds = float(subprocess.check_output(
+              ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", "voice.wav"]))
+
+          import math
+          FPS = 15
+          font = ImageFont.truetype("/usr/share/fonts/truetype/tlwg/Garuda-Bold.ttf", 76)
+          GOLD, SILVER, IRON = (255, 205, 50), (215, 225, 235), (120, 125, 135)
+          K=(35,25,25); SKIN=(240,190,145); W=(250,248,240); BLUE=(45,65,120); RED=(200,60,50); G=(90,160,70)
+          def E(x,y,rx,ry,c,w=10): d.ellipse([x-rx,y-ry,x+rx,y+ry],fill=c,outline=K,width=w)
+          def limb(p,w=18): d.line(p,fill=K,width=w,joint="curve")
+          def face(x,y,m,brow):
+              for ex in (-60,60):
+                  if m=="happy": d.arc([x+ex-24,y-20,x+ex+24,y+28],200,340,fill=K,width=11)
+                  else: d.ellipse([x+ex-13,y-18,x+ex+13,y+14],fill=K)
+                  t=25 if m=="sad" else 0
+                  s=1 if ex<0 else -1
+                  d.line([x+ex-30,y-55-t*(s<0),x+ex+30,y-55-t*(s>0)],fill=brow,width=13)
+              if m=="happy": d.chord([x-45,y+30,x+45,y+110],0,180,fill=RED,outline=K,width=8)
+              elif m=="wow": E(x,y+75,24,32,RED,8)
+              elif m=="sad": d.arc([x-35,y+60,x+35,y+110],200,340,fill=K,width=10)
+              else: d.arc([x-40,y+25,x+40,y+85],20,160,fill=K,width=10)
+              for ex in (-105,105): d.ellipse([x+ex-24,y+30,x+ex+24,y+55],fill=(235,135,120))
+          def ghead(x,y,m):
+              E(x,y,180,175,SKIN)
+              for ox,oy,r in ((-165,-70,55),(165,-70,55),(-20,-175,45),(35,-185,35)): E(x+ox,y+oy,r,r,W,8)
+              face(x,y,m,(200,200,195))
+              for s in (-1,1): d.ellipse([x+s*60-48,y-45,x+s*60+48,y+40],outline=K,width=9)
+              d.line([x-12,y-10,x+12,y-10],fill=K,width=9)
+              E(x-28,y+28,38,17,W,6); E(x+28,y+28,38,17,W,6)
+          def grandpa(x,y,m):
+              for s in (-1,1):
+                  limb([x+s*40,y+420,x+s*55,y+530]); E(x+s*75,y+535,35,18,K)
+              d.rounded_rectangle([x-115,y+140,x+115,y+440],60,fill=BLUE,outline=K,width=10)
+              d.line([x,y+170,x,y+340],fill=K,width=7)
+              d.rectangle([x-115,y+350,x+115,y+400],fill=RED,outline=K,width=8)
+              for i in range(-90,100,45): d.line([x+i,y+355,x+i,y+395],fill=W,width=9)
+              limb([x-105,y+200,x-180,y+290]); limb([x+105,y+200,x+185,y+260])
+              lx,ly=x+195,y+265
+              d.arc([lx-30,ly-10,lx+30,ly+60],180,360,fill=K,width=9)
+              d.rounded_rectangle([lx-45,ly+35,lx+45,ly+140],20,fill=(255,205,60),outline=K,width=10)
+              E(lx,ly+92,15,28,(255,140,30),5)
+              for s in (-1,1): E(x+s*175,y+10,30,45,SKIN)
+              ghead(x,y,m)
+          def kid(x,y,m):
+              for s in (-1,1):
+                  limb([x+s*30,y+330,x+s*40,y+420],15); E(x+s*55,y+425,28,15,K)
+              limb([x-70,y+180,x-135,y+260],15); limb([x+70,y+180,x+135,y+120],15)
+              d.rounded_rectangle([x-85,y+120,x+85,y+345],45,fill=(245,185,45),outline=K,width=10)
+              E(x,y,145,140,SKIN)
+              d.chord([x-150,y-150,x+150,y+60],180,360,fill=K)
+              E(x,y-175,42,40,K)
+              d.polygon([(x,y-205),(x+55,y-265),(x+110,y-245),(x+55,y-200)],fill=G,outline=K,width=8)
+              face(x,y+5,m,K)
+          def person(x,y,shirt,hair,m,style):
+              for s in (-1,1): limb([x+s*35,y+360,x+s*45,y+450],16); E(x+s*60,y+455,30,16,K)
+              limb([x-85,y+190,x-150,y+270],16); limb([x+85,y+190,x+150,y+270],16)
+              d.rounded_rectangle([x-100,y+130,x+100,y+375],50,fill=shirt,outline=K,width=10)
+              if style=="bun": E(x,y-165,70,60,hair)
+              if style=="pony": E(x+150,y-20,50,100,hair)
+              E(x,y,155,150,SKIN)
+              d.chord([x-160,y-160,x+160,y+60],180,360,fill=hair)
+              face(x,y+5,m,K)
+              if style=="cap":
+                  d.chord([x-165,y-180,x+165,y+30],180,360,fill=(40,130,110),outline=K,width=9)
+                  d.rounded_rectangle([x,y-95,x+210,y-65],14,fill=(40,130,110),outline=K,width=8)
+                  limb([x-45,y+45,x-5,y+38,x,y+45,x+5,y+38,x+45,y+45],13)
+
+          def sprite(fn, *a):
+              global d
+              im = Image.new("RGBA", (800, 900), (0, 0, 0, 0))
+              d = ImageDraw.Draw(im)
+              fn(380, 320, *a)
+              return im
+
+          looks = {"yai": ((150, 80, 140), (190, 190, 190), "bun"), "po": ((60, 120, 190), (35, 25, 25), "cap"),
+                   "dao": ((230, 110, 130), (60, 35, 30), "pony"), "ton": ((120, 150, 70), (35, 25, 25), "cap"),
+                   "mek": ((60, 170, 170), (35, 25, 25), "none")}
+          cache = {}
+          def catface(x, y, mood):
+              for s in (-1, 1):
+                  d.polygon([(x+s*40, y-115), (x+s*125, y-170), (x+s*120, y-50)], fill=(240, 150, 60), outline=K, width=10)
+              E(x, y+270, 110, 120, (240, 150, 60))
+              E(x, y+80, 135, 115, (240, 150, 60))
+              face(x, y+75, mood, K)
+
+          def who(name, mood):
+              if (name, mood) not in cache:
+                  if name == "ta": s = sprite(grandpa, mood)
+                  elif name == "bai": s = sprite(kid, mood)
+                  elif name == "cat": s = sprite(catface, mood)
+                  else:
+                      shirt, hair, style = looks.get(name, looks["mek"])
+                      s = sprite(person, shirt, hair, mood, style)
+                  cache[name, mood] = s
+              return cache[name, mood]
+
+          def frame(i, lines, t, p):
+              sc = ACT[i]
+              night = sc.get("night", False)
+              img = Image.new("RGB", (1080, 1920), (60, 65, 110) if night else (170, 215, 230))
+              d = ImageDraw.Draw(img)
+              d.ellipse([780, 260, 940, 420], fill=(245, 240, 200) if night else (255, 205, 60))
+              for k in range(3):
+                  cx = (k * 420 + t * 30) % 1400 - 160
+                  for ox, r in ((0, 45), (60, 70), (130, 45)):
+                      d.ellipse([cx+ox-r, 480-r+k*70, cx+ox+r, 480+r+k*70], fill=(120, 125, 165) if night else (250, 248, 240))
+              d.rectangle([0, 1250, 1080, 1920], fill=(55, 90, 75) if night else (125, 170, 90))
+              for x in (60, 1020):
+                  d.rectangle([x-22, 950, x+22, 1270], fill=(120, 80, 50))
+                  d.ellipse([x-140, 740, x+140, 1020], fill=(70, 135, 65), outline=(35, 25, 25), width=10)
+              names = sc["who"][:2]
+              mood = sc.get("mood", "smile")
+              for n, name in enumerate(names):
+                  x = 540 if len(names) == 1 else 290 + n * 500
+                  talk = "wow" if n == 0 and mood != "sad" and int(t * 5) % 2 else mood
+                  jump = abs(math.sin(t * 6)) * 30 if mood == "happy" else math.sin(t * 3 + n) * 8
+                  sp = who(name, talk)
+                  img.paste(sp, (int(x - 380), int(1100 - 320 - jump)), sp)
+              z = 1 + 0.12 * (p if i % 2 == 0 else 1 - p)
+              w, h = 1080 / z, 1920 / z
+              return img.crop((int((1080-w)/2), int((1920-h)*0.55), int((1080+w)/2), int((1920-h)*0.55+h))).resize((1080, 1920))
+
+          total = sum(len("".join(s)) for s in SCENES)
+          ff = subprocess.Popen(
+              ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", "1080x1920",
+               "-r", str(FPS), "-i", "-", "-i", "voice.wav", "-c:v", "libx264", "-pix_fmt", "yuv420p",
+               "-c:a", "aac", "clip.mp4"], stdin=subprocess.PIPE)
+          done, chars = 0, 0
+          for i, lines in enumerate(SCENES):
+              chars += len("".join(lines))
+              end = round(seconds * FPS * chars / total)
+              for f in range(end - done):
+                  ff.stdin.write(frame(i, lines, f / FPS, f / max(1, end - done)).tobytes())
+              done = end
+          ff.stdin.close()
+          if ff.wait():
+              sys.exit("ffmpeg failed")
+          PY
+          python make.py
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: clip
+          path: |
+            clip.mp4
+            title.txt
