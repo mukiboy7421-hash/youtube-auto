@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       episode_title:
-        description: "ชื่อตอนใหม่"
+        description: "Episode title"
         required: false
-        default: "ตอนที่ 3: มะม่วงสุกก่อนตัดสิน"
+        default: "episode_03_mango"
 
 permissions:
   contents: write
@@ -28,8 +28,10 @@ jobs:
 
       - name: Run episode
         env:
-          EPISODE_TITLE: ${{ inputs.episode_title || 'ตอนที่ 3: มะม่วงสุกก่อนตัดสิน' }}
-        run: python scripts/run_episode.py --title "$EPISODE_TITLE"
+          EPISODE_TITLE: ${{ inputs.episode_title }}
+        run: |
+          TITLE="${EPISODE_TITLE:-ตอนที่ 3: มะม่วงสุกก่อนตัดสิน}"
+          python scripts/run_episode.py --title "$TITLE"
 
       - name: Save video artifact
         uses: actions/upload-artifact@v4
