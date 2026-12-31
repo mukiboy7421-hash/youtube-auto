@@ -59,7 +59,7 @@ jobs:
               except urllib.error.HTTPError as e:
                   sys.exit(f"Gemini error {e.code}: {e.read().decode()}")
 
-          story = {'title': 'ตอน ต้นมะม่วงของใบตอง', 'scenes': [{'line': 'ตาตะเกียงให้เมล็ดมะม่วงกับใบตองหนึ่งเม็ด', 'who': ['ta', 'bai'], 'mood': 'smile', 'night': False}, {'line': 'ใบตองขุดหลุม แล้วฝังเมล็ดลงดิน', 'who': ['bai'], 'mood': 'smile', 'night': False}, {'line': 'เธอรดน้ำให้ทุกวันไม่เคยลืม', 'who': ['bai'], 'mood': 'happy', 'night': False}, {'line': 'ไม่นาน ต้นอ่อนสีเขียวก็โผล่ขึ้นมา', 'who': ['bai', 'mek'], 'mood': 'wow', 'night': False}, {'line': 'ลุงโป๊ะหัวเราะว่า กว่าจะได้กินคงอีกนานโข', 'who': ['po', 'bai'], 'mood': 'happy', 'night': False}, {'line': 'ใบตองยังดูแลต่อไป จนต้นไม้สูงขึ้น', 'who': ['bai', 'cat'], 'mood': 'smile', 'night': False}, {'line': 'หลายปีผ่านไป มะม่วงออกผลเต็มต้น', 'who': ['bai', 'mek'], 'mood': 'wow', 'night': False}, {'line': 'ใบตองแบ่งมะม่วงให้ทุกคน รวมทั้งลุงโป๊ะ', 'who': ['yai', 'po'], 'mood': 'happy', 'night': False}, {'line': 'ข้อคิดวันนี้ สิ่งดี ๆ ต้องใช้เวลาและความใส่ใจ', 'who': ['ta', 'bai'], 'mood': 'smile', 'night': False}]}
+          story = {'title': 'ตอน ฝนมาจากไหน', 'scenes': [{'line': 'หลังฝนตก ใบตองเห็นแอ่งน้ำใหญ่หน้าบ้าน', 'who': ['bai'], 'mood': 'wow', 'night': False}, {'line': 'พอแดดออก แอ่งน้ำก็ค่อย ๆ เล็กลง', 'who': ['bai', 'mek'], 'mood': 'wow', 'night': False}, {'line': 'น้องเมฆถามว่า น้ำหายไปไหน', 'who': ['mek', 'bai'], 'mood': 'sad', 'night': False}, {'line': 'ครูดาวบอกว่า ความร้อนทำให้น้ำกลายเป็นไอ ลอยขึ้นฟ้า', 'who': ['dao', 'mek'], 'mood': 'smile', 'night': False}, {'line': 'ข้างบนอากาศเย็น ไอน้ำจึงรวมตัวเป็นหยดเล็ก ๆ เกิดเป็นเมฆ', 'who': ['dao', 'bai'], 'mood': 'smile', 'night': False}, {'line': 'เมื่อหยดน้ำรวมกันจนหนัก ก็ตกลงมาเป็นฝน', 'who': ['dao', 'mek'], 'mood': 'happy', 'night': False}, {'line': 'น้ำฝนไหลลงแม่น้ำ แล้วก็ระเหยขึ้นไปใหม่อีกครั้ง', 'who': ['bai', 'cat'], 'mood': 'wow', 'night': False}, {'line': 'ข้อคิดวันนี้ สงสัยอะไร ให้สังเกตและถามหาเหตุผล', 'who': ['ta', 'bai'], 'mood': 'happy', 'night': False}]}
           ACT = story["scenes"]
           SCENES = [[x["line"]] for x in ACT]
           open("title.txt", "w").write(story["title"] + " #Shorts")
@@ -193,53 +193,46 @@ jobs:
               return cache[key]
 
           K2 = (35, 25, 25)
-          LEAF = (60, 140, 65)
+          WATER = (80, 160, 225)
 
-          def mango(d, x, y):
-              d.ellipse([x - 28, y - 36, x + 28, y + 36], fill=(255, 190, 40), outline=K2, width=6)
+          def cloud(d, x, y, k, color):
+              for ox, oy, r in ((-90, 20, 60), (0, -10, 95), (100, 20, 65)):
+                  d.ellipse([x+(ox-r)*k, y+(oy-r)*k, x+(ox+r)*k, y+(oy+r)*k], fill=color)
+              d.rectangle([x-95*k, y+20*k, x+105*k, y+80*k], fill=color)
 
           def scenery(d, i, t):
               d.rectangle([0, 1250, 1080, 1920], fill=(125, 170, 90))
-              # house and fence
-              d.rectangle([40, 900, 300, 1260], fill=(235, 205, 160), outline=K2, width=8)
-              d.polygon([(10, 910), (170, 760), (330, 910)], fill=(190, 80, 60), outline=K2, width=8)
-              d.rectangle([130, 1080, 210, 1260], fill=(130, 85, 55), outline=K2, width=6)
-              for x in range(360, 1080, 90):
-                  d.rectangle([x, 1140, x + 34, 1260], fill=(215, 180, 120), outline=K2, width=5)
-              # tree grows with the story
-              if i >= 5:
-                  h, r = (330, 130) if i == 5 else (540, 250)
-                  d.rectangle([520, 1300 - h, 580, 1310], fill=(125, 85, 55), outline=K2, width=7)
-                  sw = math.sin(t * 2) * 10
-                  d.ellipse([550 - r + sw, 1300 - h - r, 550 + r + sw, 1300 - h + r * 0.7], fill=LEAF, outline=K2, width=9)
-                  if i >= 6:
-                      for dx, dy in ((-150, -90), (-60, 40), (20, -160), (110, -20), (170, -110), (-20, -60)):
-                          mango(d, 550 + dx + sw, 1300 - h + dy)
+              d.rectangle([40, 940, 290, 1260], fill=(235, 205, 160), outline=K2, width=8)
+              d.polygon([(10, 950), (165, 800), (320, 950)], fill=(190, 80, 60), outline=K2, width=8)
+              if i >= 6:
+                  d.rectangle([0, 1600, 1080, 1760], fill=WATER)
+              if i in (3, 4):
+                  k = 0.4 if i == 3 else 0.4 + min(1, t / 3)
+                  cloud(d, 600, 620, k * 1.4, (250, 250, 250))
+              if i == 5:
+                  cloud(d, 540, 600, 2.2, (130, 140, 160))
 
           def props(d, i, t):
-              if i == 0:
-                  y = 1300 + math.sin(t * 4) * 15
-                  d.ellipse([510, y - 45, 570, y + 45], fill=(215, 170, 100), outline=K2, width=8)
-              if i in (1, 2, 3, 4):
-                  d.ellipse([440, 1520, 660, 1600], fill=(120, 80, 50), outline=K2, width=7)
-              if i == 1:
-                  d.ellipse([528, 1470 + min(1, t / 2) * 60, 572, 1530 + min(1, t / 2) * 60], fill=(215, 170, 100), outline=K2, width=6)
-              if i == 2:
-                  d.rounded_rectangle([600, 1330, 740, 1430], 22, fill=(70, 150, 200), outline=K2, width=8)
-                  d.line([600, 1370, 550, 1410], fill=(70, 150, 200), width=24)
-                  d.arc([640, 1280, 740, 1380], 180, 360, fill=K2, width=10)
-                  for k in range(10):
-                      f = (t * 1.6 + k / 10) % 1
-                      x = 550 - f * 30 + (k % 3) * 14
-                      d.ellipse([x - 6, 1415 + f * 130, x + 6, 1435 + f * 130], fill=(100, 180, 240))
-              if i in (3, 4):
-                  d.line([550, 1560, 550, 1470], fill=LEAF, width=14)
-                  d.ellipse([485, 1440, 550, 1485], fill=LEAF, outline=K2, width=5)
-                  d.ellipse([550, 1430, 615, 1475], fill=LEAF, outline=K2, width=5)
-              if i == 7:
-                  for k in range(5):
-                      mango(d, 450 + k * 48, 1460 - (k % 2) * 30)
-                  d.polygon([(410, 1470), (690, 1470), (650, 1600), (450, 1600)], fill=(180, 125, 65), outline=K2, width=8)
+              size = {0: 1.0, 1: 1 - 0.5 * min(1, t / 3), 2: 0.3, 3: 0.3, 4: 0.2, 5: 0.3 + min(1, t / 4)}.get(i, 0)
+              if size:
+                  d.ellipse([540-260*size, 1590-55*size, 540+260*size, 1590+55*size], fill=WATER, outline=K2, width=6)
+              if i in (1, 3, 6):
+                  for k in range(7):
+                      f = (t * 0.35 + k / 7) % 1
+                      x = 380 + k * 55 + math.sin(t * 3 + k) * 25
+                      y = 1560 - f * 800
+                      d.arc([x-18, y, x+18, y+45], 90, 270, fill=(255, 255, 255), width=9)
+                      d.arc([x-18, y+45, x+18, y+90], 270, 90, fill=(255, 255, 255), width=9)
+              if i == 4:
+                  for k in range(30):
+                      x = 380 + (k * 83) % 440
+                      y = 540 + (k * 47) % 170 + math.sin(t * 2 + k) * 10
+                      d.ellipse([x-9, y-9, x+9, y+9], fill=WATER)
+              if i == 5:
+                  for k in range(70):
+                      x = 250 + (k * 137) % 600
+                      y = 700 + (k * 211 + t * 900) % 900
+                      d.line([x, y, x-8, y+45], fill=WATER, width=8)
 
           def frame(i, lines, t, p):
               sc = ACT[i]
