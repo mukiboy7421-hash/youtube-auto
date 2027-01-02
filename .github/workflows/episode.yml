@@ -6,6 +6,11 @@ on:
 jobs:
   make:
     runs-on: ubuntu-latest
+    strategy:
+      max-parallel: 1
+      fail-fast: false
+      matrix:
+        ep: ["1", "2"]
     timeout-minutes: 40
     steps:
       - name: Install tools
@@ -16,6 +21,7 @@ jobs:
 
       - name: Make clip
         env:
+          EP: ${{ matrix.ep }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
           cat > make.py <<'PY'
@@ -59,7 +65,8 @@ jobs:
               except urllib.error.HTTPError as e:
                   sys.exit(f"Gemini error {e.code}: {e.read().decode()}")
 
-          story = {'title': 'ตอน ได้ของขวัญเป็นจักรยาน', 'scenes': [{'line': 'วันเกิดปีนี้ ตาตะเกียงมีของขวัญกล่องใหญ่ให้ใบตอง', 'who': ['ta', 'bai'], 'mood': 'happy', 'night': False}, {'line': 'เปิดออกมา เป็นจักรยานสีแดงคันใหม่!', 'who': ['bai'], 'mood': 'wow', 'night': False}, {'line': 'ใบตองลองขี่ครั้งแรก ก็ล้มลง', 'who': ['bai'], 'mood': 'sad', 'night': False}, {'line': 'ตาบอกว่า ไม่เป็นไร ค่อย ๆ ฝึกไปทีละนิด', 'who': ['ta', 'bai'], 'mood': 'smile', 'night': False}, {'line': 'น้องเมฆเตือนว่า ต้องสวมหมวกนิรภัยทุกครั้ง', 'who': ['mek', 'bai'], 'mood': 'smile', 'night': False}, {'line': 'พี่ต้นสอนให้ลองเบรก และดูลมยางก่อนออกรถ', 'who': ['ton', 'bai'], 'mood': 'smile', 'night': False}, {'line': 'ฝึกอยู่หลายวัน ในที่สุดใบตองก็ขี่ได้!', 'who': ['bai'], 'mood': 'happy', 'night': False}, {'line': 'ข้อคิดวันนี้ ฝึกบ่อย ๆ จะทำได้ และความปลอดภัยต้องมาก่อน', 'who': ['ta', 'bai'], 'mood': 'happy', 'night': False}]}
+          EP = os.environ["EP"]
+          story = {'1': {'title': 'ตอน ล้างมือก่อนกินข้าว', 'scenes': [{'line': 'ใบตองเล่นดินมาทั้งเช้า แล้วรีบจะกินขนม', 'who': ['bai'], 'mood': 'happy', 'night': False}, {'line': 'ยายมะลิบอกว่า มือที่ดูสะอาด อาจมีเชื้อโรคที่ตาเรามองไม่เห็น', 'who': ['yai', 'bai'], 'mood': 'wow', 'night': False}, {'line': 'ให้ล้างมือด้วยน้ำและสบู่', 'who': ['yai', 'bai'], 'mood': 'smile', 'night': False}, {'line': 'ถูให้ทั่วทั้งฝ่ามือ หลังมือ ซอกนิ้ว และเล็บ ราวยี่สิบวินาที', 'who': ['bai', 'mek'], 'mood': 'happy', 'night': False}, {'line': 'ล้างเสร็จแล้ว เช็ดให้แห้ง จึงค่อยกินขนม', 'who': ['bai', 'yai'], 'mood': 'happy', 'night': False}, {'line': 'ข้อคิดวันนี้ ล้างมือก่อนกินข้าว และหลังเข้าห้องน้ำทุกครั้ง', 'who': ['ta', 'bai'], 'mood': 'smile', 'night': False}]}, '2': {'title': 'ตอน แยกขยะช่วยหมู่บ้าน', 'scenes': [{'line': 'เช้านี้ ลานหมู่บ้านมีขยะเกลื่อนเต็มไปหมด', 'who': ['ton', 'mek'], 'mood': 'sad', 'night': False}, {'line': 'ครูดาวชวนทุกคนช่วยกันเก็บ และแยกลงถัง', 'who': ['dao', 'bai'], 'mood': 'smile', 'night': False}, {'line': 'ถังสีเขียว ใส่เศษอาหารและใบไม้', 'who': ['dao', 'mek'], 'mood': 'smile', 'night': False}, {'line': 'ถังสีเหลือง ใส่ขยะรีไซเคิล เช่น ขวดและกระดาษ', 'who': ['dao', 'bai'], 'mood': 'happy', 'night': False}, {'line': 'ถังสีน้ำเงิน ใส่ขยะทั่วไป ส่วนถังสีแดง ใส่ขยะอันตราย เช่น ถ่านไฟฉาย', 'who': ['dao', 'po'], 'mood': 'wow', 'night': False}, {'line': 'ข้อคิดวันนี้ ทิ้งให้ถูกถัง หมู่บ้านก็สะอาดน่าอยู่', 'who': ['ta', 'bai'], 'mood': 'happy', 'night': False}]}}[EP]
           ACT = story["scenes"]
           SCENES = [[x["line"]] for x in ACT]
           open("title.txt", "w").write(story["title"] + " #Shorts")
@@ -263,22 +270,37 @@ jobs:
               return 250 + (t * 170) % 600
 
           def props(d, i, t):
-              if i == 0:
-                  d.rectangle([390, 1340, 690, 1600], fill=(110, 140, 230), outline=K2, width=9)
-                  d.rectangle([515, 1340, 565, 1600], fill=(255, 205, 60))
-                  for ox in (-70, 70):
-                      d.ellipse([540 + ox - 70, 1270, 540 + ox + 70, 1345], outline=(255, 205, 60), width=22)
-              if i == 1:
-                  bike(d, 540, 1520 - abs(math.sin(t * 4)) * 25, 0)
-              if i == 2:
-                  layer = Image.new("RGBA", (600, 500), (0, 0, 0, 0))
-                  bike(ImageDraw.Draw(layer), 300, 280, 0)
-                  layer = layer.rotate(-28, resample=Image.BICUBIC)
-                  d._image.paste(layer, (500, 1250), layer)
-              if i in (3, 4, 5):
-                  bike(d, 850, 1600, 0)
-              if i == 6:
-                  bike(d, ride_x(t), 1500, t * 7)
+              if EP == "1":
+                  if i in (2, 3):
+                      d.ellipse([430, 1400, 650, 1500], fill=(120, 190, 240), outline=K2, width=8)
+                      d.rectangle([505, 1480, 575, 1620], fill=(170, 175, 185), outline=K2, width=6)
+                      for k in range(14):
+                          f = (t * 0.5 + k / 14) % 1
+                          x, y, r = 450 + (k * 61) % 190, 1420 - f * 260, 12 + k % 4 * 7
+                          d.ellipse([x - r, y - r, x + r, y + r], outline=(255, 255, 255), width=5)
+                  if i == 1:
+                      for k, (x, y) in enumerate(((470, 1300), (560, 1380), (610, 1260))):
+                          y += math.sin(t * 4 + k) * 15
+                          for a in range(8):
+                              d.line([x, y, x + 52 * math.cos(a * 0.785 + t), y + 52 * math.sin(a * 0.785 + t)], fill=(120, 60, 150), width=9)
+                          d.ellipse([x - 32, y - 32, x + 32, y + 32], fill=(160, 90, 190), outline=K2, width=5)
+                  if i in (0, 4):
+                      d.ellipse([440, 1500, 640, 1560], fill=(250, 248, 240), outline=K2, width=6)
+                      for x in (485, 540, 595):
+                          d.ellipse([x - 35, 1465, x + 35, 1525], fill=(215, 150, 75), outline=K2, width=5)
+                  return
+              if i <= 1:
+                  for k in range(12):
+                      x, y = 90 + (k * 263) % 900, 1580 + (k * 97) % 230
+                      c = ((240, 240, 240), (100, 190, 220), (230, 160, 60), (150, 110, 70))[k % 4]
+                      d.polygon([(x, y), (x + 60, y - 25), (x + 85, y + 20), (x + 25, y + 40)], fill=c, outline=K2, width=4)
+              cols = ((60, 160, 80), (250, 200, 40), (60, 110, 210), (220, 60, 60))
+              lit = {2: (0,), 3: (1,), 4: (2, 3), 5: (0, 1, 2, 3)}.get(i, ())
+              for k, c in enumerate(cols):
+                  x = 150 + k * 260
+                  up = 45 + abs(math.sin(t * 5)) * 30 if k in lit else 0
+                  d.polygon([(x - 80, 1630 - up), (x + 80, 1630 - up), (x + 62, 1820 - up), (x - 62, 1820 - up)], fill=c, outline=K2, width=8)
+                  d.rounded_rectangle([x - 95, 1595 - up, x + 95, 1635 - up], 12, fill=c, outline=K2, width=7)
 
           from PIL import ImageFilter
 
@@ -310,43 +332,9 @@ jobs:
                       leg = 0
                       arm = round(3 * math.sin(t * 5)) if n == 0 else round(math.sin(t * 2))
                       jump = abs(math.sin(t * 6)) * 30 if mood == "happy" else math.sin(t * 3 + n) * 8
-                  if i == 6 and name == "bai":
+                  if False:
                       x, leg, arm, jump = ride_x(t) - 20, round(3 * math.sin(t * 7)), 0, 90
-                  if i >= 4 and name == "bai":
+                  if False:
                       helmet = (x, 1105 - jump)
                   sp = who(name, talk, leg, arm, blink)
-                  img.paste(sp, (int(x - 380), int(1100 - 320 - jump)), sp)
-              d = ImageDraw.Draw(img)
-              if i >= 4 and "bai" in sc["who"]:
-                  bx, by = ride_x(t) - 20 if i == 6 else (790 if sc["who"][-1] == "bai" else 290), 1015 if i == 6 else 1105
-                  d.chord([bx - 165, by - 175, bx + 165, by + 45], 180, 360, fill=(40, 150, 220), outline=K2, width=10)
-              props(d, i, t)
-              z = 1 + 0.12 * (p if i % 2 == 0 else 1 - p)
-              w, h = 1080 / z, 1920 / z
-              return img.crop((int((1080-w)/2), int((1920-h)*0.55), int((1080+w)/2), int((1920-h)*0.55+h))).resize((1080, 1920))
-
-          total = sum(len("".join(s)) for s in SCENES)
-          ff = subprocess.Popen(
-              ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", "1080x1920",
-               "-r", str(FPS), "-i", "-", "-i", "voice.wav", "-c:v", "libx264", "-pix_fmt", "yuv420p",
-               "-c:a", "aac", "clip.mp4"], stdin=subprocess.PIPE)
-          done, chars = 0, 0
-          for i, lines in enumerate(SCENES):
-              chars += len("".join(lines))
-              end = round(seconds * FPS * chars / total)
-              for f in range(end - done):
-                  ff.stdin.write(frame(i, lines, f / FPS, f / max(1, end - done)).tobytes())
-              done = end
-          ff.stdin.close()
-          if ff.wait():
-              sys.exit("ffmpeg failed")
-          PY
-          python make.py
-
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: clip
-          path: |
-            clip.mp4
-            title.txt
+                  img.paste(sp, (int(x - 380), int(1100 - 320 - ju
